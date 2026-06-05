@@ -35,7 +35,7 @@ Set these two env vars as Replit Secrets to enable cloud sync with the API serve
 | `EXPO_PUBLIC_API_URL` | Base URL of the API server, e.g. `https://your-repl.replit.app` |
 | `EXPO_PUBLIC_API_KEY` | Must match `SYNC_API_KEY` set on the API server |
 
-Without these, the app runs fully offline and sync is silently disabled. With them, the Dashboard shows a sync status indicator (Syncing… / Synced / Offline / Error) and auto-syncs on app foreground and every 60 seconds.
+Without these, the app runs fully offline and sync is silently disabled. With both set, the Dashboard shows a sync status indicator (Syncing… / Synced / Offline / Error) and auto-syncs on app foreground and every 60 seconds. Both env vars are required — the indicator is hidden when either is missing.
 
 ## Architecture decisions
 

@@ -221,7 +221,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [adminPin, setAdminPinState] = useState<string>(DEFAULT_ADMIN_PIN);
   const [currentMemberId, setCurrentMemberIdState] = useState<string>('m1');
   const [members, setMembers] = useState<Member[]>(DEFAULT_MEMBERS);
-  const [plans] = useState<SubscriptionPlan[]>(DEFAULT_PLANS);
+  const [plans, setPlans] = useState<SubscriptionPlan[]>(DEFAULT_PLANS);
   const [challenges, setChallenges] = useState<Challenge[]>(DEFAULT_CHALLENGES);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>(generateAttendance());
   const [nutritionLogs, setNutritionLogs] = useState<NutritionLog[]>([]);
@@ -240,9 +240,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const load = async () => {
       try {
-        const [roleStr, memberStr, challengeStr, attendanceStr, nutritionStr, currentMemberStr, pinStr, syncedAtStr, deletedStr] = await Promise.all([
+        const [roleStr, memberStr, plansStr, challengeStr, attendanceStr, nutritionStr, currentMemberStr, pinStr, syncedAtStr, deletedStr] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.ROLE),
           AsyncStorage.getItem(STORAGE_KEYS.MEMBERS),
+          AsyncStorage.getItem(STORAGE_KEYS.PLANS),
           AsyncStorage.getItem(STORAGE_KEYS.CHALLENGES),
           AsyncStorage.getItem(STORAGE_KEYS.ATTENDANCE),
           AsyncStorage.getItem(STORAGE_KEYS.NUTRITION),
@@ -253,6 +254,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ]);
         if (roleStr) setRoleState(roleStr as UserRole);
         if (memberStr) setMembers(JSON.parse(memberStr));
+        if (plansStr) setPlans(JSON.parse(plansStr));
         if (challengeStr) setChallenges(JSON.parse(challengeStr));
         if (attendanceStr) setAttendance(JSON.parse(attendanceStr));
         if (nutritionStr) setNutritionLogs(JSON.parse(nutritionStr));
@@ -288,6 +290,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         const { mergedState, syncedAt } = result;
         setMembers(mergedState.members);
+        if (mergedState.plans.length > 0) setPlans(mergedState.plans);
         setChallenges(mergedState.challenges);
         setAttendance(mergedState.attendance);
         setNutritionLogs(mergedState.nutritionLogs);
@@ -296,15 +299,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           await AsyncStorage.setItem(STORAGE_KEYS.ADMIN_PIN, mergedState.adminPin);
         }
         const sentDelIds = delIds;
-        setDeletedMemberIds(prev => prev.filter(id => !sentDelIds.includes(id)));
-        await Promise.all([
+        const remainingDelIds = stateRef.current.deletedMemberIds.filter(id => !sentDelIds.includes(id));
+        setDeletedMemberIds(remainingDelIds);
+        const persistOps: Promise<void>[] = [
           AsyncStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(mergedState.members)),
+          AsyncStorage.setItem(STORAGE_KEYS.PLANS, JSON.stringify(mergedState.plans)),
           AsyncStorage.setItem(STORAGE_KEYS.CHALLENGES, JSON.stringify(mergedState.challenges)),
           AsyncStorage.setItem(STORAGE_KEYS.ATTENDANCE, JSON.stringify(mergedState.attendance)),
           AsyncStorage.setItem(STORAGE_KEYS.NUTRITION, JSON.stringify(mergedState.nutritionLogs)),
           AsyncStorage.setItem(STORAGE_KEYS.LAST_SYNCED_AT, syncedAt),
-          AsyncStorage.removeItem(STORAGE_KEYS.DELETED_MEMBERS),
-        ]);
+        ];
+        if (remainingDelIds.length > 0) {
+          persistOps.push(AsyncStorage.setItem(STORAGE_KEYS.DELETED_MEMBERS, JSON.stringify(remainingDelIds)));
+        } else {
+          persistOps.push(AsyncStorage.removeItem(STORAGE_KEYS.DELETED_MEMBERS));
+        }
+        await Promise.all(persistOps);
         setLastSyncedAt(syncedAt);
         setSyncStatus('synced');
       })
