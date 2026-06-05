@@ -26,10 +26,22 @@ A full-featured offline gym management mobile app (iOS & Android) built with Exp
 - `artifacts/gym-app/data/workouts.ts` — Static exercise library (27 exercises)
 - `artifacts/gym-app/constants/colors.ts` — Dark athletic theme (orange #FF5E1A on black #0A0A0A)
 
+## Cloud Sync (optional)
+
+Set these two env vars as Replit Secrets to enable cloud sync with the API server:
+
+| Secret | Description |
+|--------|-------------|
+| `EXPO_PUBLIC_API_URL` | Base URL of the API server, e.g. `https://your-repl.replit.app` |
+| `EXPO_PUBLIC_API_KEY` | Must match `SYNC_API_KEY` set on the API server |
+
+Without these, the app runs fully offline and sync is silently disabled. With them, the Dashboard shows a sync status indicator (Syncing… / Synced / Offline / Error) and auto-syncs on app foreground and every 60 seconds.
+
 ## Architecture decisions
 
-- **Offline-first with AsyncStorage**: No backend or database — all data persists via AsyncStorage JSON. This enables full offline use per the requirements.
-- **Admin/Member role toggle**: Role is stored in AsyncStorage and can be switched via the pill button on the dashboard for demo purposes.
+- **Offline-first with AsyncStorage**: All data persists locally via AsyncStorage JSON. Works 100% offline; sync is purely additive.
+- **Cloud sync (last-write-wins)**: `POST /api/sync` sends full local state; server returns authoritative merged state; mobile merges returned data into AsyncStorage. Conflict resolution is via `updatedAt` timestamp — most recent write wins.
+- **Admin/Member role**: Default role is `member`. Admin access requires entering PIN (default `1234`) in the More tab.
 - **Static workout library**: Exercise data lives in `data/workouts.ts` (not in AsyncStorage) — exercises are app-level content, not user data.
 - **Sample data bootstrapped at first launch**: Default members, plans, challenges and attendance records are seeded on first app load and then persisted to AsyncStorage.
 

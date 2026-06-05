@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import type {
   AttendanceRecord,
   Challenge,
@@ -9,6 +10,7 @@ import type {
   SubscriptionPlan,
   UserRole,
 } from '@/types';
+import { isSyncConfigured, sync as syncWithServer } from '@/services/SyncService';
 
 const STORAGE_KEYS = {
   MEMBERS: 'gym_members',
@@ -19,6 +21,7 @@ const STORAGE_KEYS = {
   ROLE: 'gym_role',
   CURRENT_MEMBER: 'gym_current_member',
   ADMIN_PIN: 'gym_admin_pin',
+  LAST_SYNCED_AT: 'gym_last_synced_at',
 };
 
 const DEFAULT_ADMIN_PIN = '1234';
@@ -165,7 +168,6 @@ const DEFAULT_CHALLENGES: Challenge[] = [
 const generateAttendance = (): AttendanceRecord[] => {
   const records: AttendanceRecord[] = [];
   const memberIds = ['m1', 'm3', 'm5', 'm6', 'm7', 'm8', 'm10'];
-  let idx = 0;
   for (const mid of memberIds) {
     const days = mid === 'm3' ? 15 : mid === 'm8' ? 13 : 8;
     for (let i = 0; i < days; i++) {
@@ -175,11 +177,12 @@ const generateAttendance = (): AttendanceRecord[] => {
         date: subDays(today, i),
         checkInTime: '08:30',
       });
-      idx++;
     }
   }
   return records;
 };
+
+export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'offline';
 
 type AppContextType = {
   role: UserRole;
@@ -205,6 +208,9 @@ type AppContextType = {
   isLoaded: boolean;
   verifyAdminPin: (pin: string) => boolean;
   changeAdminPin: (oldPin: string, newPin: string) => boolean;
+  syncStatus: SyncStatus;
+  lastSyncedAt: string | null;
+  triggerSync: () => void;
 };
 
 const AppContext = createContext<AppContextType | null>(null);
@@ -219,11 +225,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>(generateAttendance());
   const [nutritionLogs, setNutritionLogs] = useState<NutritionLog[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+
+  const isSyncing = useRef(false);
+
+  const stateRef = useRef({ members, plans, challenges, attendance, nutritionLogs, adminPin });
+  useEffect(() => {
+    stateRef.current = { members, plans, challenges, attendance, nutritionLogs, adminPin };
+  }, [members, plans, challenges, attendance, nutritionLogs, adminPin]);
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [roleStr, memberStr, challengeStr, attendanceStr, nutritionStr, currentMemberStr, pinStr] = await Promise.all([
+        const [roleStr, memberStr, challengeStr, attendanceStr, nutritionStr, currentMemberStr, pinStr, syncedAtStr] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.ROLE),
           AsyncStorage.getItem(STORAGE_KEYS.MEMBERS),
           AsyncStorage.getItem(STORAGE_KEYS.CHALLENGES),
@@ -231,6 +246,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem(STORAGE_KEYS.NUTRITION),
           AsyncStorage.getItem(STORAGE_KEYS.CURRENT_MEMBER),
           AsyncStorage.getItem(STORAGE_KEYS.ADMIN_PIN),
+          AsyncStorage.getItem(STORAGE_KEYS.LAST_SYNCED_AT),
         ]);
         if (roleStr) setRoleState(roleStr as UserRole);
         if (memberStr) setMembers(JSON.parse(memberStr));
@@ -239,6 +255,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (nutritionStr) setNutritionLogs(JSON.parse(nutritionStr));
         if (currentMemberStr) setCurrentMemberIdState(currentMemberStr);
         if (pinStr) setAdminPinState(pinStr);
+        if (syncedAtStr) {
+          setLastSyncedAt(syncedAtStr);
+          setSyncStatus('synced');
+        }
       } catch {}
       setIsLoaded(true);
     };
@@ -248,6 +268,63 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const persist = useCallback(async (key: string, value: unknown) => {
     try { await AsyncStorage.setItem(key, JSON.stringify(value)); } catch {}
   }, []);
+
+  const triggerSync = useCallback(() => {
+    if (!isSyncConfigured() || !isLoaded || isSyncing.current) return;
+    isSyncing.current = true;
+    setSyncStatus('syncing');
+
+    const { members: m, plans: p, challenges: c, attendance: a, nutritionLogs: nl, adminPin: ap } = stateRef.current;
+
+    syncWithServer({ members: m, plans: p, challenges: c, attendance: a, nutritionLogs: nl, adminPin: ap })
+      .then(async (result) => {
+        const { mergedState, syncedAt } = result;
+        setMembers(mergedState.members);
+        setChallenges(mergedState.challenges);
+        setAttendance(mergedState.attendance);
+        setNutritionLogs(mergedState.nutritionLogs);
+        if (mergedState.adminPin && mergedState.adminPin !== stateRef.current.adminPin) {
+          setAdminPinState(mergedState.adminPin);
+          await AsyncStorage.setItem(STORAGE_KEYS.ADMIN_PIN, mergedState.adminPin);
+        }
+        await Promise.all([
+          AsyncStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(mergedState.members)),
+          AsyncStorage.setItem(STORAGE_KEYS.CHALLENGES, JSON.stringify(mergedState.challenges)),
+          AsyncStorage.setItem(STORAGE_KEYS.ATTENDANCE, JSON.stringify(mergedState.attendance)),
+          AsyncStorage.setItem(STORAGE_KEYS.NUTRITION, JSON.stringify(mergedState.nutritionLogs)),
+          AsyncStorage.setItem(STORAGE_KEYS.LAST_SYNCED_AT, syncedAt),
+        ]);
+        setLastSyncedAt(syncedAt);
+        setSyncStatus('synced');
+      })
+      .catch((err: unknown) => {
+        const msg = String(err instanceof Error ? err.message : err).toLowerCase();
+        const isNetwork = msg.includes('network') || msg.includes('fetch') || msg.includes('failed to fetch') || msg.includes('connect') || msg.includes('timeout') || msg.includes('offline');
+        setSyncStatus(isNetwork ? 'offline' : 'error');
+      })
+      .finally(() => {
+        isSyncing.current = false;
+      });
+  }, [isLoaded]);
+
+  useEffect(() => {
+    if (!isLoaded || !isSyncConfigured()) return;
+
+    triggerSync();
+
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') triggerSync();
+    });
+
+    const interval = setInterval(() => {
+      triggerSync();
+    }, 60_000);
+
+    return () => {
+      subscription.remove();
+      clearInterval(interval);
+    };
+  }, [isLoaded, triggerSync]);
 
   const setRole = useCallback((r: UserRole) => {
     setRoleState(r);
@@ -271,16 +348,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addMember = useCallback((m: Member) => {
+    const stamped = { ...m, updatedAt: new Date().toISOString() };
     setMembers(prev => {
-      const next = [...prev, m];
+      const next = [...prev, stamped];
       persist(STORAGE_KEYS.MEMBERS, next);
       return next;
     });
   }, [persist]);
 
   const updateMember = useCallback((m: Member) => {
+    const stamped = { ...m, updatedAt: new Date().toISOString() };
     setMembers(prev => {
-      const next = prev.map(x => x.id === m.id ? m : x);
+      const next = prev.map(x => x.id === stamped.id ? stamped : x);
       persist(STORAGE_KEYS.MEMBERS, next);
       return next;
     });
@@ -296,7 +375,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateMemberStatus = useCallback((id: string, status: MemberStatus) => {
     setMembers(prev => {
-      const next = prev.map(x => x.id === id ? { ...x, status } : x);
+      const next = prev.map(x => x.id === id ? { ...x, status, updatedAt: new Date().toISOString() } : x);
       persist(STORAGE_KEYS.MEMBERS, next);
       return next;
     });
@@ -310,6 +389,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return {
           ...c,
           participants: [...c.participants, { memberId, memberName, progress: 0, joinedAt: td }],
+          updatedAt: new Date().toISOString(),
         };
       });
       persist(STORAGE_KEYS.CHALLENGES, next);
@@ -326,6 +406,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           participants: c.participants.map(p =>
             p.memberId === memberId ? { ...p, progress } : p
           ),
+          updatedAt: new Date().toISOString(),
         };
       });
       persist(STORAGE_KEYS.CHALLENGES, next);
@@ -342,6 +423,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         memberId,
         date: td,
         checkInTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        updatedAt: new Date().toISOString(),
       };
       const next = [record, ...prev];
       persist(STORAGE_KEYS.ATTENDANCE, next);
@@ -350,8 +432,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [persist]);
 
   const logNutrition = useCallback((log: NutritionLog) => {
+    const stamped = { ...log, updatedAt: new Date().toISOString() };
     setNutritionLogs(prev => {
-      const next = [...prev.filter(l => !(l.memberId === log.memberId && l.date === log.date)), log];
+      const next = [...prev.filter(l => !(l.memberId === stamped.memberId && l.date === stamped.date)), stamped];
       persist(STORAGE_KEYS.NUTRITION, next);
       return next;
     });
@@ -402,6 +485,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       getExpiringMembers, getMemberAttendance, getMemberStreak,
       isLoaded,
       verifyAdminPin, changeAdminPin,
+      syncStatus, lastSyncedAt, triggerSync,
     }}>
       {children}
     </AppContext.Provider>

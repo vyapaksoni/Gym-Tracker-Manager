@@ -29,6 +29,7 @@ export type Member = {
   status: MemberStatus;
   goals: Goal[];
   measurements: Measurement[];
+  updatedAt?: string;
 };
 
 export type GoalType = 'weight_loss' | 'weight_gain' | 'muscle_gain' | 'fat_loss' | 'strength' | 'endurance';
@@ -87,6 +88,7 @@ export type Challenge = {
   startDate: string;
   endDate: string;
   participants: ChallengeParticipant[];
+  updatedAt?: string;
 };
 
 export type AttendanceRecord = {
@@ -94,6 +96,7 @@ export type AttendanceRecord = {
   memberId: string;
   date: string;
   checkInTime: string;
+  updatedAt?: string;
 };
 
 export type NutritionLog = {
@@ -105,4 +108,5 @@ export type NutritionLog = {
   carbs: number;
   fats: number;
   water: number;
+  updatedAt?: string;
 };

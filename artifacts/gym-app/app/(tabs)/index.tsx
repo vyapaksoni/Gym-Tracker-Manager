@@ -2,6 +2,7 @@ import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useMemo } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,73 @@ import { useApp, useIsAdmin } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { SectionHeader } from '@/components/SectionHeader';
 import { StatsCard } from '@/components/StatsCard';
+import { isSyncConfigured } from '@/services/SyncService';
+
+const SYNC_ENABLED = isSyncConfigured();
+
+function formatSyncTime(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const diffMs = now.getTime() - d.getTime();
+  const diffMin = Math.floor(diffMs / 60000);
+  if (diffMin < 1) return 'just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffH = Math.floor(diffMin / 60);
+  if (diffH < 24) return `${diffH}h ago`;
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+function SyncIndicator() {
+  const { syncStatus, lastSyncedAt, triggerSync } = useApp();
+  const colors = useColors();
+
+  if (!SYNC_ENABLED) return null;
+
+  if (syncStatus === 'syncing') {
+    return (
+      <View style={styles.syncRow}>
+        <ActivityIndicator size={10} color={colors.mutedForeground} />
+        <Text style={[styles.syncText, { color: colors.mutedForeground }]}>Syncing…</Text>
+      </View>
+    );
+  }
+
+  if (syncStatus === 'offline') {
+    return (
+      <View style={styles.syncRow}>
+        <View style={[styles.syncDot, { backgroundColor: colors.mutedForeground }]} />
+        <Text style={[styles.syncText, { color: colors.mutedForeground }]}>Offline</Text>
+      </View>
+    );
+  }
+
+  if (syncStatus === 'error') {
+    return (
+      <Pressable style={styles.syncRow} onPress={triggerSync}>
+        <View style={[styles.syncDot, { backgroundColor: colors.destructive }]} />
+        <Text style={[styles.syncText, { color: colors.destructive }]}>Sync error – tap to retry</Text>
+      </Pressable>
+    );
+  }
+
+  if (syncStatus === 'synced' && lastSyncedAt) {
+    return (
+      <Pressable style={styles.syncRow} onPress={triggerSync}>
+        <View style={[styles.syncDot, { backgroundColor: colors.success }]} />
+        <Text style={[styles.syncText, { color: colors.mutedForeground }]}>
+          Synced {formatSyncTime(lastSyncedAt)}
+        </Text>
+      </Pressable>
+    );
+  }
+
+  return (
+    <Pressable style={styles.syncRow} onPress={triggerSync}>
+      <Feather name="refresh-cw" size={10} color={colors.mutedForeground} />
+      <Text style={[styles.syncText, { color: colors.mutedForeground }]}>Tap to sync</Text>
+    </Pressable>
+  );
+}
 
 export default function DashboardScreen() {
   const colors = useColors();
@@ -54,6 +122,7 @@ export default function DashboardScreen() {
         <View>
           <Text style={[styles.greeting, { color: colors.mutedForeground }]}>Good morning</Text>
           <Text style={[styles.gymName, { color: colors.foreground }]}>GymPro</Text>
+          <SyncIndicator />
         </View>
       </View>
 
@@ -226,11 +295,12 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { paddingHorizontal: 16 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
+  topRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20 },
   greeting: { fontSize: 13, fontFamily: 'Inter_400Regular' },
   gymName: { fontSize: 26, fontFamily: 'Inter_700Bold' },
-  rolePill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, borderWidth: 1 },
-  roleText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  syncRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
+  syncDot: { width: 7, height: 7, borderRadius: 4 },
+  syncText: { fontSize: 11, fontFamily: 'Inter_400Regular' },
   todayCard: { borderRadius: 16, borderWidth: 1, padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
   todayLeft: { gap: 4 },
   todayLabel: { fontSize: 13, fontFamily: 'Inter_400Regular' },
