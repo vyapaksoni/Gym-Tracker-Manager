@@ -14,6 +14,8 @@ export type SyncPayload = {
   attendance: AttendanceRecord[];
   nutritionLogs: NutritionLog[];
   adminPin?: string;
+  deletedMemberIds?: string[];
+  lastSyncedAt?: string | null;
 };
 
 export type SyncResult = {
@@ -28,19 +30,22 @@ export type SyncResult = {
   syncedAt: string;
 };
 
-export async function sync(payload: SyncPayload): Promise<SyncResult> {
-  if (!isSyncConfigured()) {
-    throw new Error('Sync not configured');
-  }
+export async function sync(payload: SyncPayload): Promise<SyncResult | null> {
+  if (!isSyncConfigured()) return null;
 
-  const response = await fetch(`${API_URL}/api/sync`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-API-Key': API_KEY,
-    },
-    body: JSON.stringify(payload),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/sync`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': API_KEY,
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    return null;
+  }
 
   if (!response.ok) {
     const text = await response.text().catch(() => response.status.toString());
@@ -53,7 +58,7 @@ export async function sync(payload: SyncPayload): Promise<SyncResult> {
     challenges: Challenge[];
     attendance: AttendanceRecord[];
     nutritionLogs: NutritionLog[];
-    gymConfig?: { admin_pin?: string };
+    adminPin?: string | null;
     syncedAt: string;
   };
 
@@ -73,7 +78,7 @@ export async function sync(payload: SyncPayload): Promise<SyncResult> {
       })),
       attendance: data.attendance ?? [],
       nutritionLogs: data.nutritionLogs ?? [],
-      adminPin: data.gymConfig?.admin_pin,
+      adminPin: data.adminPin ?? undefined,
     },
     syncedAt: data.syncedAt,
   };

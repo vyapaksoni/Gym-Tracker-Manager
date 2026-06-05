@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { sql } from "drizzle-orm";
+import { sql, inArray } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   membersTable,
@@ -34,7 +34,17 @@ router.post("/sync", apiKeyMiddleware, async (req, res) => {
   const { members, plans, challenges, attendance, nutritionLogs, adminPin } = parsed.data;
   const syncedAt = nowIso();
 
+  // Extract optional deletion lists from raw body (beyond the typed schema)
+  const rawDeletedMemberIds: string[] = Array.isArray((req.body as Record<string, unknown>)?.deletedMemberIds)
+    ? ((req.body as Record<string, unknown>).deletedMemberIds as unknown[]).filter((id): id is string => typeof id === 'string')
+    : [];
+
   try {
+    // Delete members flagged for removal before upserting
+    if (rawDeletedMemberIds.length > 0) {
+      await db.delete(membersTable).where(inArray(membersTable.id, rawDeletedMemberIds));
+    }
+
     // Upsert members (last-write-wins via updatedAt)
     if (members.length > 0) {
       for (const m of members) {
