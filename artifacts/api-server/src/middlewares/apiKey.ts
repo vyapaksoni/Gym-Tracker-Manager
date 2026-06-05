@@ -5,8 +5,8 @@ export function apiKeyMiddleware(req: Request, res: Response, next: NextFunction
   const expected = process.env["SYNC_API_KEY"];
 
   if (!expected) {
-    req.log.warn("SYNC_API_KEY is not configured — sync endpoint is open");
-    next();
+    req.log.error("SYNC_API_KEY is not configured — rejecting sync request");
+    res.status(500).json({ error: "Sync API key is not configured on the server" });
     return;
   }
 
