@@ -205,7 +205,7 @@ type AppContextType = {
 const AppContext = createContext<AppContextType | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [role, setRoleState] = useState<UserRole>('admin');
+  const [role, setRoleState] = useState<UserRole>('member');
   const [currentMemberId, setCurrentMemberIdState] = useState<string>('m1');
   const [members, setMembers] = useState<Member[]>(DEFAULT_MEMBERS);
   const [plans] = useState<SubscriptionPlan[]>(DEFAULT_PLANS);

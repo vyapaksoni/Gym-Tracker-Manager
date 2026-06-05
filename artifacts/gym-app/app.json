@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "GymPro",
-    "slug": "gym-app",
+    "name": "Energy Fitness",
+    "slug": "energyfitness",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "gym-app",
+    "scheme": "energyfitness",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "splash": {
@@ -14,10 +14,12 @@
       "backgroundColor": "#0A0A0A"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.energyfitness.app"
     },
     "android": {
-      "backgroundColor": "#0A0A0A"
+      "backgroundColor": "#0A0A0A",
+      "package": "com.energyfitness.app"
     },
     "web": {
       "favicon": "./assets/images/icon.png"

@@ -1,5 +1,4 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import React, { useMemo } from 'react';
 import {
@@ -20,7 +19,7 @@ export default function DashboardScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const isAdmin = useIsAdmin();
-  const { members, challenges, attendance, getExpiringMembers, role, setRole } = useApp();
+  const { members, challenges, attendance, getExpiringMembers } = useApp();
 
   const stats = useMemo(() => {
     const active = members.filter(m => m.status === 'active').length;
@@ -56,16 +55,6 @@ export default function DashboardScreen() {
           <Text style={[styles.greeting, { color: colors.mutedForeground }]}>Good morning</Text>
           <Text style={[styles.gymName, { color: colors.foreground }]}>GymPro</Text>
         </View>
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setRole(role === 'admin' ? 'member' : 'admin');
-          }}
-          style={[styles.rolePill, { backgroundColor: colors.muted, borderColor: colors.border }]}
-        >
-          <Feather name="user" size={12} color={colors.primary} />
-          <Text style={[styles.roleText, { color: colors.primary }]}>{role === 'admin' ? 'Admin' : 'Member'}</Text>
-        </Pressable>
       </View>
 
       {/* Today Quick Stat */}
