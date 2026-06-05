@@ -1,0 +1,284 @@
+Build an Offline Gym Management & Fitness Tracking App
+
+Create a modern cross-platform Gym Management Application (Android, iOS, and Desktop) that works completely offline with local database storage. The application is primarily managed by Gym Admins and helps members track subscriptions, fitness goals, workouts, and friendly challenges.
+
+User Roles
+1. Admin
+Full control over the gym.
+Manage members.
+Create and update subscription plans.
+Track payments and renewals.
+Create challenges and leaderboards.
+Upload workout videos.
+View analytics and reports.
+Approve achievements and milestones.
+2. Member
+View active membership.
+Track fitness goals.
+Log workouts.
+Watch workout tutorials.
+Participate in gym challenges.
+View leaderboard rankings.
+Track body measurements and progress.
+Core Features
+1. Member Management
+
+Store:
+
+Full Name
+Phone Number
+Email
+Age
+Gender
+Height
+Weight
+Membership ID
+Join Date
+Emergency Contact
+Medical Notes
+
+Admin can:
+
+Add members
+Edit members
+Suspend members
+Delete members
+Search members instantly
+2. Subscription Management
+
+Create plans such as:
+
+Monthly
+Price
+Benefits
+Duration
+Quarterly
+Half-Yearly
+Annual
+
+Track:
+
+Start Date
+Expiry Date
+Remaining Days
+Payment Status
+
+Show:
+
+Active Members
+Expired Members
+Renewals Due Soon
+
+Automatic alerts:
+
+Membership expires in 7 days
+Membership expires in 3 days
+Membership expired
+3. Fitness Goal Tracking
+
+Members can set goals:
+
+Weight Loss
+Weight Gain
+Muscle Gain
+Fat Loss
+Strength Building
+Endurance Improvement
+
+Track:
+
+Weight Progress
+Current Weight
+Goal Weight
+Body Measurements
+Chest
+Waist
+Arms
+Thighs
+Body Fat %
+Performance Metrics
+Running Distance
+Bench Press PR
+Squat PR
+Deadlift PR
+
+Show:
+
+Weekly progress graphs
+Monthly progress graphs
+Achievement badges
+4. Beginner Workout Library
+
+Categories:
+
+Beginner
+Intermediate
+Advanced
+
+Workout Types:
+
+Chest
+Back
+Legs
+Shoulders
+Arms
+Abs
+Cardio
+Full Body
+
+Each exercise includes:
+
+Video Tutorial
+Animation
+Muscle Group Highlight
+Common Mistakes
+Safety Tips
+Difficulty Level
+
+Offline video support.
+
+5. Smart Rep Counter
+
+Using phone camera:
+
+Detect:
+
+Squats
+Pushups
+Pullups
+Lunges
+Situps
+
+Features:
+
+Auto Rep Counting
+Set Counting
+Calories Estimation
+Rest Timer
+
+Show:
+
+Reps Completed
+Remaining Reps
+Exercise Accuracy Score
+6. Friendly Challenges
+
+Admin can create:
+
+Examples
+100 Pushups Challenge
+30-Day Weight Loss Challenge
+Most Gym Visits Challenge
+Squat Challenge
+Running Challenge
+
+Challenge Settings:
+
+Start Date
+End Date
+Rules
+Rewards
+
+Members can:
+
+Join Challenge
+Track Progress
+Compare with Others
+7. Leaderboard System
+
+Leaderboard Types:
+
+Monthly
+Weekly
+All-Time
+
+Rank members by:
+
+Challenge Points
+Attendance
+Workout Consistency
+Calories Burned
+Weight Loss Achieved
+Personal Records
+
+Display:
+
+Rank
+Profile
+Score
+Badge
+8. Attendance System
+
+Offline QR Code Check-In.
+
+Track:
+
+Daily Attendance
+Monthly Attendance
+Consecutive Gym Days
+
+Show streaks:
+
+7 Day Streak
+30 Day Streak
+100 Day Streak
+9. Workout Planner
+
+Create custom workout plans.
+
+Examples:
+
+Push Pull Legs
+Bro Split
+Full Body
+Strength Training
+
+Admin can assign plans to members.
+
+10. Diet & Nutrition Tracking
+
+Track:
+
+Calories
+Protein
+Carbs
+Fats
+Water Intake
+
+Meal Categories:
+
+Breakfast
+Lunch
+Dinner
+Snacks
+11. Progress Photos
+
+Members can:
+
+Upload photos monthly.
+
+Compare:
+
+Before
+After
+
+Timeline view.
+
+12. Offline Database
+
+Use:
+
+SQLite
+
+Store:
+
+Members
+Payments
+Attendance
+Challenges
+Videos
+Goals
+
+App must work without internet.
+
+Sync option can be added later.
