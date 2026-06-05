@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: sync
+    description: Offline-first cloud sync
 paths:
   /healthz:
     get:
@@ -24,7 +26,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /sync:
+    post:
+      operationId: sync
+      tags: [sync]
+      summary: Bidirectional sync
+      description: Push local changes and pull authoritative server state in one request. Requires X-API-Key header.
+      security:
+        - apiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncPayload"
+      responses:
+        "200":
+          description: Merged authoritative state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncResult"
+        "401":
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
 components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +71,174 @@ components:
       required:
         - status
 
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    GymGoal:
+      type: object
+      properties:
+        id:       { type: string }
+        type:     { type: string }
+        targetValue: { type: number }
+        currentValue: { type: number }
+        unit:     { type: string }
+        note:     { type: ["string", "null"] }
+      required: [id, type, targetValue, currentValue, unit]
+
+    GymMeasurement:
+      type: object
+      properties:
+        id:      { type: string }
+        date:    { type: string }
+        weight:  { type: number }
+        chest:   { type: ["number", "null"] }
+        waist:   { type: ["number", "null"] }
+        arms:    { type: ["number", "null"] }
+        thighs:  { type: ["number", "null"] }
+        bodyFat: { type: ["number", "null"] }
+      required: [id, date, weight]
+
+    GymMember:
+      type: object
+      properties:
+        id:               { type: string }
+        fullName:         { type: string }
+        phone:            { type: string }
+        email:            { type: string }
+        age:              { type: number }
+        gender:           { type: string }
+        height:           { type: number }
+        weight:           { type: number }
+        membershipId:     { type: string }
+        joinDate:         { type: string }
+        emergencyContact: { type: string }
+        medicalNotes:     { type: string }
+        planId:           { type: string }
+        subscriptionStart: { type: string }
+        subscriptionEnd:  { type: string }
+        status:           { type: string }
+        goals:
+          type: array
+          items: { $ref: "#/components/schemas/GymGoal" }
+        measurements:
+          type: array
+          items: { $ref: "#/components/schemas/GymMeasurement" }
+        updatedAt: { type: ["string", "null"] }
+      required: [id, fullName, phone, email, age, gender, height, weight, membershipId, joinDate, planId, subscriptionStart, subscriptionEnd, status, goals, measurements]
+
+    GymPlan:
+      type: object
+      properties:
+        id:       { type: string }
+        name:     { type: string }
+        duration: { type: number }
+        price:    { type: number }
+        benefits:
+          type: array
+          items: { type: string }
+        updatedAt: { type: ["string", "null"] }
+      required: [id, name, duration, price, benefits]
+
+    GymParticipant:
+      type: object
+      properties:
+        memberId:   { type: string }
+        memberName: { type: string }
+        progress:   { type: number }
+        joinedAt:   { type: string }
+      required: [memberId, memberName, progress, joinedAt]
+
+    GymChallenge:
+      type: object
+      properties:
+        id:          { type: string }
+        name:        { type: string }
+        description: { type: string }
+        type:        { type: string }
+        target:      { type: number }
+        unit:        { type: string }
+        reward:      { type: string }
+        startDate:   { type: string }
+        endDate:     { type: string }
+        participants:
+          type: array
+          items: { $ref: "#/components/schemas/GymParticipant" }
+        updatedAt: { type: ["string", "null"] }
+      required: [id, name, description, type, target, unit, reward, startDate, endDate, participants]
+
+    GymAttendance:
+      type: object
+      properties:
+        id:          { type: string }
+        memberId:    { type: string }
+        date:        { type: string }
+        checkInTime: { type: string }
+        updatedAt: { type: ["string", "null"] }
+      required: [id, memberId, date, checkInTime]
+
+    GymNutrition:
+      type: object
+      properties:
+        id:       { type: string }
+        memberId: { type: string }
+        date:     { type: string }
+        calories: { type: number }
+        protein:  { type: number }
+        carbs:    { type: number }
+        fats:     { type: number }
+        water:    { type: number }
+        updatedAt: { type: ["string", "null"] }
+      required: [id, memberId, date, calories, protein, carbs, fats, water]
+
+    SyncPayload:
+      type: object
+      properties:
+        lastSyncedAt:
+          type: ["string", "null"]
+        members:
+          type: array
+          items: { $ref: "#/components/schemas/GymMember" }
+        plans:
+          type: array
+          items: { $ref: "#/components/schemas/GymPlan" }
+        challenges:
+          type: array
+          items: { $ref: "#/components/schemas/GymChallenge" }
+        attendance:
+          type: array
+          items: { $ref: "#/components/schemas/GymAttendance" }
+        nutritionLogs:
+          type: array
+          items: { $ref: "#/components/schemas/GymNutrition" }
+        adminPin:
+          type: ["string", "null"]
+      required: [members, plans, challenges, attendance, nutritionLogs]
+
+    SyncResult:
+      type: object
+      properties:
+        members:
+          type: array
+          items: { $ref: "#/components/schemas/GymMember" }
+        plans:
+          type: array
+          items: { $ref: "#/components/schemas/GymPlan" }
+        challenges:
+          type: array
+          items: { $ref: "#/components/schemas/GymChallenge" }
+        attendance:
+          type: array
+          items: { $ref: "#/components/schemas/GymAttendance" }
+        nutritionLogs:
+          type: array
+          items: { $ref: "#/components/schemas/GymNutrition" }
+        syncedAt:
+          type: string
+        adminPin:
+          type: ["string", "null"]
+      required: [members, plans, challenges, attendance, nutritionLogs, syncedAt]
