@@ -18,7 +18,10 @@ const STORAGE_KEYS = {
   NUTRITION: 'gym_nutrition',
   ROLE: 'gym_role',
   CURRENT_MEMBER: 'gym_current_member',
+  ADMIN_PIN: 'gym_admin_pin',
 };
+
+const DEFAULT_ADMIN_PIN = '1234';
 
 const today = new Date();
 const addDays = (d: Date, days: number) => {
@@ -200,12 +203,15 @@ type AppContextType = {
   getMemberAttendance: (memberId: string) => AttendanceRecord[];
   getMemberStreak: (memberId: string) => number;
   isLoaded: boolean;
+  verifyAdminPin: (pin: string) => boolean;
+  changeAdminPin: (oldPin: string, newPin: string) => boolean;
 };
 
 const AppContext = createContext<AppContextType | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [role, setRoleState] = useState<UserRole>('member');
+  const [adminPin, setAdminPinState] = useState<string>(DEFAULT_ADMIN_PIN);
   const [currentMemberId, setCurrentMemberIdState] = useState<string>('m1');
   const [members, setMembers] = useState<Member[]>(DEFAULT_MEMBERS);
   const [plans] = useState<SubscriptionPlan[]>(DEFAULT_PLANS);
@@ -217,13 +223,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const load = async () => {
       try {
-        const [roleStr, memberStr, challengeStr, attendanceStr, nutritionStr, currentMemberStr] = await Promise.all([
+        const [roleStr, memberStr, challengeStr, attendanceStr, nutritionStr, currentMemberStr, pinStr] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.ROLE),
           AsyncStorage.getItem(STORAGE_KEYS.MEMBERS),
           AsyncStorage.getItem(STORAGE_KEYS.CHALLENGES),
           AsyncStorage.getItem(STORAGE_KEYS.ATTENDANCE),
           AsyncStorage.getItem(STORAGE_KEYS.NUTRITION),
           AsyncStorage.getItem(STORAGE_KEYS.CURRENT_MEMBER),
+          AsyncStorage.getItem(STORAGE_KEYS.ADMIN_PIN),
         ]);
         if (roleStr) setRoleState(roleStr as UserRole);
         if (memberStr) setMembers(JSON.parse(memberStr));
@@ -231,6 +238,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (attendanceStr) setAttendance(JSON.parse(attendanceStr));
         if (nutritionStr) setNutritionLogs(JSON.parse(nutritionStr));
         if (currentMemberStr) setCurrentMemberIdState(currentMemberStr);
+        if (pinStr) setAdminPinState(pinStr);
       } catch {}
       setIsLoaded(true);
     };
@@ -245,6 +253,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setRoleState(r);
     AsyncStorage.setItem(STORAGE_KEYS.ROLE, r).catch(() => {});
   }, []);
+
+  const verifyAdminPin = useCallback((pin: string): boolean => {
+    return pin === adminPin;
+  }, [adminPin]);
+
+  const changeAdminPin = useCallback((oldPin: string, newPin: string): boolean => {
+    if (oldPin !== adminPin) return false;
+    setAdminPinState(newPin);
+    AsyncStorage.setItem(STORAGE_KEYS.ADMIN_PIN, newPin).catch(() => {});
+    return true;
+  }, [adminPin]);
 
   const setCurrentMemberId = useCallback((id: string) => {
     setCurrentMemberIdState(id);
@@ -382,6 +401,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       checkIn, logNutrition,
       getExpiringMembers, getMemberAttendance, getMemberStreak,
       isLoaded,
+      verifyAdminPin, changeAdminPin,
     }}>
       {children}
     </AppContext.Provider>

@@ -12,9 +12,10 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useApp } from '@/context/AppContext';
+import { useApp, useIsAdmin } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { SectionHeader } from '@/components/SectionHeader';
+import { AdminPinModal } from '@/components/AdminPinModal';
 
 const GOAL_LABELS: Record<string, string> = {
   weight_loss: 'Weight Loss',
@@ -28,7 +29,9 @@ const GOAL_LABELS: Record<string, string> = {
 export default function MoreScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { members, currentMemberId, logNutrition, nutritionLogs, getMemberAttendance, getMemberStreak, checkIn } = useApp();
+  const { members, currentMemberId, logNutrition, nutritionLogs, getMemberAttendance, getMemberStreak, checkIn, verifyAdminPin, setRole } = useApp();
+  const isAdmin = useIsAdmin();
+  const [pinModalVisible, setPinModalVisible] = useState(false);
   const [nutritionMode, setNutritionMode] = useState(false);
   const [cal, setCal] = useState('');
   const [protein, setProtein] = useState('');
@@ -245,6 +248,60 @@ export default function MoreScreen() {
           </View>
         )}
       </View>
+
+      {/* Admin Section */}
+      <View style={{ marginBottom: 32 }}>
+        <SectionHeader title="Admin" />
+        {isAdmin ? (
+          <View style={[styles.adminCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.adminRow}>
+              <View style={[styles.adminIconWrap, { backgroundColor: colors.primary + '20' }]}>
+                <Feather name="shield" size={18} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.adminTitle, { color: colors.foreground }]}>Admin Mode Active</Text>
+                <Text style={[styles.adminSub, { color: colors.mutedForeground }]}>You have full access to manage the gym</Text>
+              </View>
+            </View>
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                setRole('member');
+              }}
+              style={[styles.logoutBtn, { borderColor: colors.destructive + '60' }]}
+            >
+              <Feather name="log-out" size={14} color={colors.destructive} />
+              <Text style={[styles.logoutText, { color: colors.destructive }]}>Exit Admin Mode</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable
+            onPress={() => setPinModalVisible(true)}
+            style={[styles.adminCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <View style={styles.adminRow}>
+              <View style={[styles.adminIconWrap, { backgroundColor: colors.muted }]}>
+                <Feather name="lock" size={18} color={colors.mutedForeground} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.adminTitle, { color: colors.foreground }]}>Admin Login</Text>
+                <Text style={[styles.adminSub, { color: colors.mutedForeground }]}>Enter PIN to access admin features</Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
+            </View>
+          </Pressable>
+        )}
+      </View>
+
+      <AdminPinModal
+        visible={pinModalVisible}
+        onDismiss={() => setPinModalVisible(false)}
+        onSuccess={() => {
+          setPinModalVisible(false);
+          setRole('admin');
+        }}
+        verifyPin={verifyAdminPin}
+      />
     </ScrollView>
   );
 }
@@ -296,4 +353,11 @@ const styles = StyleSheet.create({
   cancelText: { fontSize: 14, fontFamily: 'Inter_500Medium' },
   saveBtn: { flex: 1, borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
   saveText: { fontSize: 14, fontFamily: 'Inter_600SemiBold', color: '#FFFFFF' },
+  adminCard: { borderRadius: 14, borderWidth: 1, padding: 16, gap: 12 },
+  adminRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  adminIconWrap: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  adminTitle: { fontSize: 15, fontFamily: 'Inter_600SemiBold' },
+  adminSub: { fontSize: 12, fontFamily: 'Inter_400Regular', marginTop: 1 },
+  logoutBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14, alignSelf: 'flex-start' },
+  logoutText: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
 });
