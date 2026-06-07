@@ -1,5 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
@@ -13,6 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp, useIsAdmin } from '@/context/AppContext';
+import { useAuth, AUTH_ENABLED } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { SectionHeader } from '@/components/SectionHeader';
 import { AdminPinModal } from '@/components/AdminPinModal';
@@ -31,6 +33,8 @@ export default function MoreScreen() {
   const insets = useSafeAreaInsets();
   const { members, currentMemberId, logNutrition, nutritionLogs, getMemberAttendance, getMemberStreak, checkIn, verifyAdminPin, setRole } = useApp();
   const isAdmin = useIsAdmin();
+  const { user, signOut } = useAuth();
+  const router = useRouter();
   const [pinModalVisible, setPinModalVisible] = useState(false);
   const [nutritionMode, setNutritionMode] = useState(false);
   const [cal, setCal] = useState('');
@@ -84,6 +88,28 @@ export default function MoreScreen() {
       showsVerticalScrollIndicator={false}
     >
       <Text style={[styles.pageTitle, { color: colors.foreground }]}>More</Text>
+
+      {/* Profile Card */}
+      {AUTH_ENABLED && user ? (
+        <Pressable
+          onPress={() => router.push('/profile' as never)}
+          style={[styles.profileCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+        >
+          <View style={[styles.profileAvatar, { backgroundColor: colors.primary + '20' }]}>
+            <Text style={[styles.profileAvatarText, { color: colors.primary }]}>
+              {user.fullName.charAt(0).toUpperCase()}
+            </Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.profileName, { color: colors.foreground }]} numberOfLines={1}>{user.fullName}</Text>
+            <Text style={[styles.profileEmail, { color: colors.mutedForeground }]} numberOfLines={1}>{user.email}</Text>
+          </View>
+          <View style={[styles.profileBadge, { backgroundColor: colors.primary + '15' }]}>
+            <Text style={[styles.profileBadgeText, { color: colors.primary }]}>Profile</Text>
+            <Feather name="chevron-right" size={13} color={colors.primary} />
+          </View>
+        </Pressable>
+      ) : null}
 
       {/* Attendance */}
       <View style={{ marginTop: 4, marginBottom: 24 }}>
@@ -293,6 +319,33 @@ export default function MoreScreen() {
         )}
       </View>
 
+      {/* Account / Sign Out */}
+      {AUTH_ENABLED && user ? (
+        <View style={{ marginBottom: 32 }}>
+          <SectionHeader title="Account" />
+          <Pressable
+            onPress={() => {
+              Alert.alert(
+                'Sign Out',
+                'Are you sure you want to sign out?',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: 'Sign Out',
+                    style: 'destructive',
+                    onPress: async () => { await signOut(); },
+                  },
+                ],
+              );
+            }}
+            style={[styles.signOutCard, { backgroundColor: '#FF44440C', borderColor: '#FF444430' }]}
+          >
+            <Feather name="log-out" size={16} color="#FF4444" />
+            <Text style={styles.signOutCardText}>Sign Out</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       <AdminPinModal
         visible={pinModalVisible}
         onDismiss={() => setPinModalVisible(false)}
@@ -360,4 +413,13 @@ const styles = StyleSheet.create({
   adminSub: { fontSize: 12, fontFamily: 'Inter_400Regular', marginTop: 1 },
   logoutBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14, alignSelf: 'flex-start' },
   logoutText: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
+  profileCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, padding: 14, marginBottom: 20 },
+  profileAvatar: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  profileAvatarText: { fontSize: 20, fontFamily: 'Inter_700Bold' },
+  profileName: { fontSize: 15, fontFamily: 'Inter_600SemiBold' },
+  profileEmail: { fontSize: 12, fontFamily: 'Inter_400Regular', marginTop: 1 },
+  profileBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
+  profileBadgeText: { fontSize: 12, fontFamily: 'Inter_500Medium' },
+  signOutCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderRadius: 14, paddingVertical: 14 },
+  signOutCardText: { fontSize: 15, fontFamily: 'Inter_600SemiBold', color: '#FF4444' },
 });

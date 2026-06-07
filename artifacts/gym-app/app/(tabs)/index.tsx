@@ -121,7 +121,7 @@ export default function DashboardScreen() {
       <View style={styles.topRow}>
         <View>
           <Text style={[styles.greeting, { color: colors.mutedForeground }]}>Good morning</Text>
-          <Text style={[styles.gymName, { color: colors.foreground }]}>GymPro</Text>
+          <Text style={[styles.gymName, { color: colors.foreground }]}>EnergyFitness</Text>
           <SyncIndicator />
         </View>
       </View>
